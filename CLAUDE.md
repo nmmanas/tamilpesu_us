@@ -7,6 +7,10 @@
 - Unit source: `deploy/tamilpesu.service` → copy to /etc/systemd/system, `systemctl daemon-reload`
 - Venv: `.venv` (uv, Python 3.12); system deps: `aspell aspell-ta gettext`
 - Runtime state: /var/lib/tamilpesu (secret_key, db.sqlite3, audio/ for generated TTS MP3s)
+- Tunnel: `tamilpesu` (id 83d57611-6bbe-482d-a11b-d89d6a0bd77f), config /etc/cloudflared/config.yml,
+  unit `cloudflared` (installed by `cloudflared service install`). Add a hostname: append an
+  ingress rule there, `cloudflared tunnel route dns tamilpesu <host>`, `systemctl restart cloudflared`.
+  Created by `deploy/tunnel-setup.py` (one-shot; only needed again if the tunnel is rebuilt).
 
 ## What this fork changes vs upstream
 - `opentamilweb/settings.py`: env-driven `DJANGO_DEBUG` (off by default), `ALLOWED_HOSTS`,
