@@ -26,17 +26,35 @@ env.read_env()
 # See https://docs.djangoproject.com/en/1.10/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('SECRET_KEY',secrets.token_hex(48))
+SECRET_KEY = os.environ.get('SECRET_KEY')
+# A key file keeps the key stable across restarts and workers; a fresh random
+# key per process breaks signed cookies whenever a request lands on another worker.
+if not SECRET_KEY and os.environ.get('SECRET_KEY_FILE'):
+    with open(os.environ['SECRET_KEY_FILE']) as f:
+        SECRET_KEY = f.read().strip()
+if not SECRET_KEY:
+    SECRET_KEY = secrets.token_hex(48)
 APP_KEY = SECRET_KEY.upper()
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG',not False)
+# Off unless DJANGO_DEBUG is a true value ("1", "true", "yes"). The old
+# os.environ.get(...) default was True, and any string (even "False") was truthy.
+DEBUG = env.bool('DJANGO_DEBUG', False)
 
-ALLOWED_HOSTS = ["*",".tamilpesu.in"]
-CSRF_TRUSTED_ORIGINS = ['https://tamilpesu.in',]
+# Comma-separated lists from env, so the same code serves tamilpesu.in and any
+# other hostname it is deployed under (e.g. tamilpesu-in.nmmanas.com).
+ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", ["*", ".tamilpesu.in"])
+CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", ["https://tamilpesu.in", "https://www.tamilpesu.in"])
 CORS_REPLACE_HTTPS_REFERER = True
 
-CSRF_COOKIE_DOMAIN = 'tamilpesu.in'
+# Unset (None) by default: a host-only cookie works on every hostname. A fixed
+# 'tamilpesu.in' broke every POST form on any other host.
+CSRF_COOKIE_DOMAIN = env.str("CSRF_COOKIE_DOMAIN", None)
+# Behind a TLS-terminating proxy (Cloudflare Tunnel): trust its X-Forwarded-Proto.
+if env.bool("BEHIND_TLS_PROXY", False):
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    CSRF_COOKIE_SECURE = True
+    SESSION_COOKIE_SECURE = True
 
 CORS_ORIGIN_WHITELIST = (
     'https://tamilpesu.in/',
@@ -57,6 +75,7 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.locale.LocaleMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -101,7 +120,7 @@ else:
     DATABASES = {
         'default': {
             'ENGINE': 'django.db.backends.sqlite3',
-            'NAME': 'sqlite',
+            'NAME': env.str('SQLITE_PATH', 'sqlite'),
         }
     }
     
@@ -143,9 +162,15 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/1.10/howto/static-files/
 
 STATIC_URL = "/static/"
-STATICFILES_DIRS = ["static"]
-STATIC_ROOT = BASE_DIR / "opentamilap"
+# The TTS letter sounds live in packages/; the Dockerfile copied them into the
+# app's static dir, this serves them at the same /static/tamilsound/ URL instead.
+STATICFILES_DIRS = [("tamilsound", BASE_DIR / "packages" / "tamiltts" / "tamilsound")]
+# collectstatic target, served by WhiteNoise (runserver's static view only works in DEBUG).
+STATIC_ROOT = env.str("STATIC_ROOT", str(BASE_DIR / "staticfiles"))
 STATICFILES_STORAGE = "django.contrib.staticfiles.storage.StaticFilesStorage"
+
+# Generated TTS MP3s (served at /static/<name>.mp3 by opentamilweb/urls.py).
+TTS_AUDIO_DIR = env.str("TTS_AUDIO_DIR", str(BASE_DIR / "tts_audio"))
 
 TEXTRANDOMIZER_FILES = []
 # can be 'open-tamil.herokuapp.com' or 'tamilpesu.in' etc.
@@ -154,4 +179,3 @@ APPDIR = BASE_DIR #os.path.dirname(CURRDIR)
 EXAMPLE_SITE_URL = "tamilpesu.in"
 CONTACT_EMAIL = "ezhillang@gmail.com"
 print(BASE_DIR)
-STATIC_ROOT = os.path.join(APPDIR,'opentamilapp','static')

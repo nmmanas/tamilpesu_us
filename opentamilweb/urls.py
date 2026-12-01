@@ -40,3 +40,11 @@ else:
     )
 
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+
+# Generated TTS audio (views.tts_output_path). Before the static files, these
+# were written into the app's static dir; the URLs stay /static/<name>.mp3.
+from django.views.static import serve
+urlpatterns += [
+    re_path(r"^static/(?P<path>(?:audio|audio_kural|calculator_audio)_\d+\.mp3)$",
+            serve, {"document_root": settings.TTS_AUDIO_DIR}, name="tts_audio"),
+]

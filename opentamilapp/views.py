@@ -53,6 +53,25 @@ from dateutil import parser as dateutil_parser
 from anicham import yappu_venba,EerasaiType,MoovasaiType,Venba,EetruSeerAsai,Seer
 from opentamilapp.kuralviews import get_adhikaram, kurals, get_pals, get_matching_kural, சீர்_பிரித்த_குறள்
 
+def tts_output_path(mp3path):
+    """Where a generated MP3 for URL /<mp3path> is written.
+
+    Generated audio goes to settings.TTS_AUDIO_DIR (served by the
+    tts_audio route in urls.py), not into the app's static dir: WhiteNoise
+    only serves files that existed at startup, and the static dir grew
+    forever. Files older than an hour are removed on each new write.
+    """
+    os.makedirs(settings.TTS_AUDIO_DIR, exist_ok=True)
+    cutoff = datetime.now().timestamp() - 3600
+    for name in os.listdir(settings.TTS_AUDIO_DIR):
+        f = os.path.join(settings.TTS_AUDIO_DIR, name)
+        try:
+            if name.endswith(".mp3") and os.path.getmtime(f) < cutoff:
+                os.remove(f)
+        except OSError:
+            pass
+    return os.path.join(settings.TTS_AUDIO_DIR, os.path.basename(mp3path))
+
 def aspell_spell_check(request):
     return render(request,"opentamilapp/aspell_spell_check.html")
 
@@ -335,7 +354,7 @@ def tts_demo(request):
     assert request.method == "POST"
     words = request.POST.get("words", "")
     mp3path = os.path.join("static", "audio_%d.mp3" % random.randint(0, 1000000))
-    static_path = os.path.join(os.path.split(__file__)[0], mp3path)
+    static_path = tts_output_path(mp3path)
     tts = ConcatennativeTTS(words, static_path)
     tts.run()
     return render(request,"opentamilapp/tts_demo.html", {"solution": mp3path})
@@ -533,7 +552,7 @@ def tamil_calculator(request):
         as_tamil = tamil.numeral.num2tamilstr_american(n)
 
         mp3path = os.path.join("static", "calculator_audio_%d.mp3" % random.randint(0, 1000000))
-        static_path = os.path.join(os.path.split(__file__)[0], mp3path)
+        static_path = tts_output_path(mp3path)
         tts = ConcatennativeTTS(f"உங்கள் கேள்வியான, {value} இன் விடை, {as_tamil}", static_path)
         tts.run()
 
@@ -565,12 +584,12 @@ def tamil_kural_detail(request,num):
     seeradi1, seeradi2 = சீர்_பிரித்த_குறள்( num )
     venba_parsed: Venba = yappu_venba(kural.ta)
     as_li = lambda x: f'<li>{str(x)}</li>'
-    non_empty = lambda x: len(x.strip()) > 0
+    non_empty = lambda x: len(str(x).strip()) > 0
     venba1 = "\n".join(map(as_li,filter(non_empty,venba_parsed.adi_list[0].seer_list)))
     venba2 = "\n".join(map(as_li, filter(non_empty,venba_parsed.eetradi.seer_list)))
 
     mp3path = os.path.join("static", "audio_kural_%d.mp3" % random.randint(0, 1000000))
-    static_path = os.path.join(os.path.split(__file__)[0], mp3path)
+    static_path = tts_output_path(mp3path)
     words = (seeradi1 +' '+ seeradi2).replace('-',' ')
     #words = kural.ta
     tts = ConcatennativeTTS(words, static_path)

@@ -1,0 +1,37 @@
+[Unit]
+Description=tamilpesu.in (Open-Tamil web) — gunicorn on 127.0.0.1:8795, public via Cloudflare Tunnel
+Documentation=file:///root/tamilpesu/CLAUDE.md
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/root/tamilpesu
+Environment=PYTHONPATH=/root/tamilpesu/packages
+Environment=PYTHONDONTWRITEBYTECODE=1
+Environment=DJANGO_DEBUG=false
+Environment=BEHIND_TLS_PROXY=true
+Environment=ALLOWED_HOSTS=tamilpesu-in.nmmanas.com,tamilpesu.in,www.tamilpesu.in,127.0.0.1,localhost
+Environment=CSRF_TRUSTED_ORIGINS=https://tamilpesu-in.nmmanas.com,https://tamilpesu.in,https://www.tamilpesu.in
+Environment=SECRET_KEY_FILE=/var/lib/tamilpesu/secret_key
+Environment=SQLITE_PATH=/var/lib/tamilpesu/db.sqlite3
+Environment=TTS_AUDIO_DIR=/var/lib/tamilpesu/audio
+StateDirectory=tamilpesu
+StateDirectoryMode=0700
+# First start only: a stable Django key, never printed or committed.
+ExecStartPre=/bin/sh -c 'test -s /var/lib/tamilpesu/secret_key || (umask 077; head -c 48 /dev/urandom | base64 -w0 > /var/lib/tamilpesu/secret_key)'
+# Loopback only: cloudflared is the only client. --preload loads the NLP models
+# once in the master so the workers share those pages.
+ExecStart=/root/tamilpesu/.venv/bin/gunicorn --preload -w 2 --threads 2 -b 127.0.0.1:8795 --timeout 60 --access-logfile - opentamilweb.wsgi
+Restart=always
+RestartSec=5
+TimeoutStopSec=15
+
+MemoryAccounting=yes
+MemoryHigh=640M
+MemoryMax=768M
+MemorySwapMax=128M
+CPUQuota=100%
+
+[Install]
+WantedBy=multi-user.target

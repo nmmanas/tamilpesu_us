@@ -10,3 +10,5 @@ scipy>=1.12.0
 gensim>=4.3.2
 scikit-learn>=1.5.0
 anicham>=0.0.6
+whitenoise>=6.7
+gunicorn>=23.0

@@ -102,3 +102,10 @@ ENV/
 
 #IDE
 .idea
+
+# Local deploy (tamilpesu-in.nmmanas.com)
+.venv/
+staticfiles/
+sqlite
+.env
+tts_audio/
